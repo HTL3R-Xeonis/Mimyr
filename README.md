@@ -74,6 +74,7 @@ curl -X POST http://localhost:8002/api/reload-config
 | `request_timeout` | Per-request timeout (seconds) for one Ollama generation call |
 | `api_timeout` | Timeout (seconds) for the GNS3/NFS template lookups |
 | `prompt_template_file` / `example_topology_file` | Paths (relative to this config directory) to the prompt template and example topology |
+| `fix_prompt_template_file` / `summary_prompt_template_file` | Optional, defaults `fix_prompt_template.txt` / `summary_prompt_template.txt`: the prompts of `/api/suggest-fix` and `/api/summarize-text` (see below) |
 
 ### Internet uplink
 
@@ -93,7 +94,7 @@ Groq and OpenRouter are in `config/topology_config.yml`.
 | `base_url` | API base, e.g. `https://api.groq.com/openai/v1` (`url` works too) |
 | `model` | the provider's model name |
 | `api_key_env` | NAME of the environment variable holding the key - never the key itself |
-| `temperature`, `max_tokens`, `headers`, `extra_body` | optional; `extra_body` is merged into the request body (provider-specific options; it did not help the free Gemini 3.8 Flash, which stays slow) |
+| `temperature`, `max_tokens`, `headers`, `extra_body` | optional; `extra_body` is merged into the request body (provider-specific options; it did not help the free `gemini-3.5-flash`, which stays slow) |
 
 Keys go into a `.env` file next to `docker-compose.yml` (`GROQ_API_KEY=...`, gitignored,
 loaded by compose; `docker compose up -d` after changing it - `reload-config` does not
@@ -230,7 +231,8 @@ require the Operator's `XEONIS_AI_SNIPPETS_TOKEN` as a bearer credential.
 endpoint on this instance.
 
 Run the tests with `python -m pytest tests` (no network; the Linux and Windows checker tests need
-`bash` and `tree-sitter-pwsh` from `requirements.txt` and are skipped without them).
+`bash` and `tree-sitter-pwsh` from `requirements.txt` and are skipped without them). pytest and `httpx` are not in
+`requirements.txt`. Last measured run (version 1.0.2, 2026-12-06): 319 passed.
 
 ### Generation from files
 
@@ -272,7 +274,7 @@ python generate_topology_cli.py \
 
 ## Releases
 
-The release version lives in the one-line file `VERSION` (SemVer, `1.0.0`; `-rc.N` for pre-releases)
+The release version lives in the one-line file `VERSION` (SemVer, currently `1.0.2`; `-rc.N` for pre-releases)
 and is shown by `GET /health` (`version`). Pushing a tag `vX.Y.Z` that equals `VERSION` starts
 `.github/workflows/release.yml`: tests and ruff must pass, then a GitHub Release is created with
 `Mimyr-<version>.tar.gz` and `Mimyr-<version>.tar.gz.sha256`
@@ -286,11 +288,15 @@ without a token.
 - `VERSION` - the release version (see Releases)
 - `config_syntax.py`, `cli_grammar.py` - per-platform syntax checkers and risk warnings for
   `/api/config-draft` (the Docker image copies both)
-- `generate_topology_cli.py` - standalone CLI wrapper around it
+- `attachment_inputs.py` - reads the uploaded files (PDF, images, Word, text) for `/api/generate-topology/attachments`
+- `generate_topology_cli.py` - standalone CLI wrapper around it (`--prompt` required, `--config`, `--output`)
+- `benchmark/` - the LLM benchmark of the diploma goal H8A, see `benchmark/README.md`
 - `tests/test_topology_core.py` - validation, auto-repair and retry-feedback tests
   (`python -m pytest tests`; pytest is not in `requirements.txt`, and the
   Docker image ships the runtime modules); `tests/test_config_syntax.py` and
-  `tests/test_config_draft.py` cover the config-draft checkers and endpoint
+  `tests/test_config_draft.py` cover the config-draft checkers and endpoint, `tests/test_topology_api.py` the API,
+  `tests/test_attachment_generation.py` the generation from files, `tests/test_benchmark.py` the benchmark script
+  and `tests/test_version_file.py`, `tests/test_release_workflow.py`, `tests/test_dependabot.py` the release files
 - `config/topology_config.yml` - server URLs, Ollama server list, timeouts
 - `config/prompt_template.txt` - the prompt sent to the LLM
 - `config/example_topology.yml` - the example format shown to the LLM

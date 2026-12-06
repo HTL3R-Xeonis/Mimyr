@@ -4,6 +4,9 @@
 `benchmark_config.yml` and records, per call, the wall-clock time, the tokens the server counted, the length of
 the answer and whether the answer is a valid topology according to the generator's own validation.
 
+The Docker image only ships the runtime modules (see `topology.Dockerfile`), not `benchmark/`: copy the folder into the
+container first (for example `docker cp benchmark topology-generator:/app/benchmark`).
+
 ```bash
 # inside the generator container (it has the Template-API access and the key of the hosted server)
 docker exec -w /app topology-generator python benchmark/benchmark_llm.py \
